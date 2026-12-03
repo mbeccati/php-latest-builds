@@ -138,7 +138,7 @@ jobs:
 
       - name: Run tests
         timeout-minutes: ${{ matrix.phpunit-branch == 'main' && 30 || 20 }}
-        run: $PHP ./phpunit --log-junit junit-${{ matrix.phpunit-branch }}-${{ matrix.php-branch }}-${{ matrix.php-coverage }}.xml
+        run: $PHP ./phpunit ${{ matrix.phpunit-branch == 'main' && '--parallel=4' || '' }} --log-junit junit-${{ matrix.phpunit-branch }}-${{ matrix.php-branch }}-${{ matrix.php-coverage }}.xml
 
       - name: Upload test report
         uses: actions/upload-artifact@v4
