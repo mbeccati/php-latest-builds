@@ -95,7 +95,7 @@ jobs:
           sudo apt-get install -y -qq sqlite3 libicu74
 
       - name: Install PHP from artifact
-        uses: dawidd6/action-download-artifact@v3
+        uses: dawidd6/action-download-artifact@v28
         with:
           name: ${{ matrix.php-branch }}
           path: /opt/${{ matrix.php-branch }}
