@@ -29,7 +29,9 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
 
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # Backstop only: a job that hits its timeout is cancelled, which looks like skipped.
+    # The tests have their own timeout below, so that they fail instead.
+    timeout-minutes: 20
 
     strategy:
       fail-fast: false
@@ -93,6 +95,7 @@ jobs:
         run: php /usr/local/bin/composer install --no-interaction --no-ansi --no-progress --no-security-blocking
 
       - name: Run unit tests
+        timeout-minutes: 10
         run: sudo -E php -d memory_limit=-1 vendor/bin/phpunit --log-junit junit-phpunit-${{ matrix.pie-branch }}-${{ matrix.php-branch }}.xml
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
