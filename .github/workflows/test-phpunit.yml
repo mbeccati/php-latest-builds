@@ -138,14 +138,29 @@ jobs:
 
       - name: Run tests
         timeout-minutes: 20
-        run: $PHP ./phpunit ${{ matrix.phpunit-branch == 'main' && '--parallel=4' || '' }} --log-junit junit-${{ matrix.phpunit-branch }}-${{ matrix.php-branch }}-${{ matrix.php-coverage }}.xml
+        env:
+          REPORT_SUFFIX: ${{ matrix.phpunit-branch }}-${{ matrix.php-branch }}-${{ matrix.php-coverage }}
+          PARALLEL: ${{ matrix.phpunit-branch == 'main' && '--parallel=4' || '' }}
+        shell: bash
+        run: |
+          options=(--log-junit "junit-${REPORT_SUFFIX}.xml")
+          if [[ -n "$PARALLEL" ]]; then
+            options+=("$PARALLEL")
+          fi
+          help=$("$PHP" ./phpunit --help)
+          if [[ "$help" == *--log-otr* ]]; then
+            options+=(--log-otr "otr-${REPORT_SUFFIX}.xml")
+          fi
+          "$PHP" ./phpunit "${options[@]}"
 
       - name: Upload test report
         uses: actions/upload-artifact@v7
         if: always() # always run even if the previous step fails
         with:
           name: test-results-${{ matrix.phpunit-branch }}-${{ matrix.php-branch }}-${{ matrix.php-coverage }}
-          path: 'junit-*.xml'
+          path: |
+            junit-*.xml
+            otr-*.xml
           retention-days: 1
 
   report:
@@ -165,6 +180,7 @@ jobs:
           repository: sebastianbergmann/phpunit
 
       - name: Download Test Report
+        id: download
         uses: actions/download-artifact@v8
         with:
           pattern: test-results-*
@@ -178,3 +194,33 @@ jobs:
           reporter: phpunit-junit
           list-suites: failed
           list-tests: failed
+
+      - name: Generate Open Test Report
+        id: otr
+        if: ${{ !cancelled() && steps.download.outcome == 'success' }}
+        shell: bash
+        run: |
+          shopt -s globstar nullglob
+          reports=(test-results/**/otr-*.xml)
+          if (( ${#reports[@]} == 0 )); then
+            exit 0
+          fi
+
+          cli="$RUNNER_TEMP/open-test-reporting-cli-0.3.0-standalone.jar"
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$cli" \
+            "https://repo.maven.apache.org/maven2/org/opentest4j/reporting/open-test-reporting-cli/0.3.0/open-test-reporting-cli-0.3.0-standalone.jar"
+          echo "bffd1fdb43d080e28b543af4525958784e23aabfdc5038047ee43ec0381510a5  $cli" | sha256sum --check
+
+          mkdir -p otr-report
+          java -jar "$cli" html-report --output otr-report/phpunit-open-test-report.html "${reports[@]}"
+          echo "generated=true" >> "$GITHUB_OUTPUT"
+
+      - name: Publish Open Test Report
+        if: ${{ !cancelled() && steps.otr.outputs.generated == 'true' }}
+        uses: pavi2410/html-preview-action@v5
+        with:
+          html_file: phpunit-open-test-report.html
+          site_root: otr-report
+          retention_days: 1
+          job_summary: true
