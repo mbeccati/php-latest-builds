@@ -111,13 +111,13 @@ jobs:
           run_id: ${{ needs.resolve-run.outputs.run_id }}
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: doctrine/dbal
           ref: ${{ matrix.dbal-branch }}
 
       - name: Checkout build configuration
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: build
 
@@ -138,7 +138,7 @@ jobs:
         run: $PHP -d memory_limit=1G vendor/bin/phpunit --log-junit junit-${{ matrix.dbal-branch }}-${{ matrix.php-branch }}-${{ matrix.db-type }}.xml
 
       - name: Upload test report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always() # always run even if the previous step fails
         with:
           name: test-results-${{ matrix.dbal-branch }}-${{ matrix.php-branch }}-${{ matrix.db-type }}
@@ -157,18 +157,18 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: doctrine/dbal
 
       - name: Download Test Report
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: test-results-*
           path: test-results
 
       - name: Publish Test Report
-        uses: dorny/test-reporter@v2
+        uses: dorny/test-reporter@v3
         with:
           name: DBAL Test results
           path: '**/junit-*.xml'
