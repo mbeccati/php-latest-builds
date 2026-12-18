@@ -35,56 +35,11 @@ jobs:
 
     strategy:
       fail-fast: false
+      # Temporary matrix for validating the OTR job summary.
       matrix:
-        phpunit-branch:
-          - main
-          - "13.5"
-          - "12.5"
-          - "11.5"
-          - "10.5"
-
-        php-branch:
-          - master
-          - PHP-8.6
-          - PHP-8.5
-          - PHP-8.4
-          - PHP-8.3
-          - PHP-8.2
-
-        php-coverage:
-          - pcov
-          - xdebug
-          - none
-
-        exclude:
-          - phpunit-branch: main
-            php-branch: PHP-8.2
-          - phpunit-branch: main
-            php-branch: PHP-8.3
-          - phpunit-branch: main
-            php-branch: PHP-8.4
-          - phpunit-branch: "13.5"
-            php-branch: PHP-8.2
-          - phpunit-branch: "13.5"
-            php-branch: PHP-8.3
-          - phpunit-branch: "12.5"
-            php-branch: PHP-8.2
-          - php-branch: master
-            php-coverage: pcov
-          - php-branch: master
-            php-coverage: xdebug
-          - php-branch: PHP-8.6
-            php-coverage: pcov
-          - php-branch: PHP-8.6
-            php-coverage: xdebug
-          - php-branch: PHP-8.5
-            php-coverage: none
-          - php-branch: PHP-8.4
-            php-coverage: none
-          - php-branch: PHP-8.3
-            php-coverage: none
-          - php-branch: PHP-8.2
-            php-coverage: none
+        phpunit-branch: [main, "12.5", "10.5"]
+        php-branch: [PHP-8.6]
+        php-coverage: [none]
 
     env:
       PHP_DIR: /opt/${{ matrix.php-branch }}
@@ -195,32 +150,13 @@ jobs:
           list-suites: failed
           list-tests: failed
 
-      - name: Generate Open Test Report
-        id: otr
+      - name: Checkout summary renderer
         if: ${{ !cancelled() && steps.download.outcome == 'success' }}
-        shell: bash
-        run: |
-          shopt -s globstar nullglob
-          reports=(test-results/**/otr-*.xml)
-          if (( ${#reports[@]} == 0 )); then
-            exit 0
-          fi
-
-          cli="$RUNNER_TEMP/open-test-reporting-cli-0.3.0-standalone.jar"
-          curl --fail --silent --show-error --location --retry 3 \
-            --output "$cli" \
-            "https://repo.maven.apache.org/maven2/org/opentest4j/reporting/open-test-reporting-cli/0.3.0/open-test-reporting-cli-0.3.0-standalone.jar"
-          echo "bffd1fdb43d080e28b543af4525958784e23aabfdc5038047ee43ec0381510a5  $cli" | sha256sum --check
-
-          mkdir -p otr-report
-          java -jar "$cli" html-report --output otr-report/phpunit-open-test-report.html "${reports[@]}"
-          echo "generated=true" >> "$GITHUB_OUTPUT"
-
-      - name: Publish Open Test Report
-        if: ${{ !cancelled() && steps.otr.outputs.generated == 'true' }}
-        uses: pavi2410/html-preview-action@v5
+        uses: actions/checkout@v7
         with:
-          html_file: phpunit-open-test-report.html
-          site_root: otr-report
-          retention_days: 1
-          job_summary: true
+          path: build
+          persist-credentials: false
+
+      - name: Publish Open Test Report summary
+        if: ${{ !cancelled() && steps.download.outcome == 'success' }}
+        run: python3 build/.github/scripts/otr-summary.py test-results >> "$GITHUB_STEP_SUMMARY"
