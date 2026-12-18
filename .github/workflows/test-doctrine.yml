@@ -179,11 +179,12 @@ jobs:
           path: ${{ steps.otr.outputs.csv-path }}
           retention-days: 1
 
-      - name: Publish Test Report
+      - name: Publish JUnit fallback report
+        if: hashFiles('test-results/**/junit-*.xml') != ''
         uses: dorny/test-reporter@v3
         with:
           name: Doctrine Test results
-          path: '**/junit-*.xml'
+          path: 'test-results/**/junit-*.xml'
           reporter: phpunit-junit
           list-suites: failed
           list-tests: failed

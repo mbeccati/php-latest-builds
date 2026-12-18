@@ -20,4 +20,4 @@ runs:
       env:
         OTR_REPORTS: ${{ inputs.reports }}
         OTR_CSV_PATH: ${{ inputs.csv-path }}
-      run: python3 "$GITHUB_ACTION_PATH/render.py" "$OTR_REPORTS" --csv-path "$OTR_CSV_PATH" >> "$GITHUB_STEP_SUMMARY"
+      run: php "$GITHUB_ACTION_PATH/render.php" "$OTR_REPORTS" --csv-path "$OTR_CSV_PATH" >> "$GITHUB_STEP_SUMMARY"
