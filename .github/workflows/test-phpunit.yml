@@ -14,7 +14,6 @@ on:
 permissions:
   contents: read
   actions: read
-  checks: write
 
 jobs:
   resolve-run:
@@ -35,11 +34,54 @@ jobs:
 
     strategy:
       fail-fast: false
-      # Temporary matrix for validating the OTR job summary.
       matrix:
-        phpunit-branch: ["12.5", "10.5"]
-        php-branch: [PHP-8.6]
-        php-coverage: [none]
+        phpunit-branch:
+          - main
+          - "13.5"
+          - "12.5"
+
+        php-branch:
+          - master
+          - PHP-8.6
+          - PHP-8.5
+          - PHP-8.4
+          - PHP-8.3
+          - PHP-8.2
+
+        php-coverage:
+          - pcov
+          - xdebug
+          - none
+
+        exclude:
+          - phpunit-branch: main
+            php-branch: PHP-8.2
+          - phpunit-branch: main
+            php-branch: PHP-8.3
+          - phpunit-branch: main
+            php-branch: PHP-8.4
+          - phpunit-branch: "13.5"
+            php-branch: PHP-8.2
+          - phpunit-branch: "13.5"
+            php-branch: PHP-8.3
+          - phpunit-branch: "12.5"
+            php-branch: PHP-8.2
+          - php-branch: master
+            php-coverage: pcov
+          - php-branch: master
+            php-coverage: xdebug
+          - php-branch: PHP-8.6
+            php-coverage: pcov
+          - php-branch: PHP-8.6
+            php-coverage: xdebug
+          - php-branch: PHP-8.5
+            php-coverage: none
+          - php-branch: PHP-8.4
+            php-coverage: none
+          - php-branch: PHP-8.3
+            php-coverage: none
+          - php-branch: PHP-8.2
+            php-coverage: none
 
     env:
       PHP_DIR: /opt/${{ matrix.php-branch }}
@@ -98,13 +140,9 @@ jobs:
           PARALLEL: ${{ matrix.phpunit-branch == 'main' && '--parallel=4' || '' }}
         shell: bash
         run: |
-          options=(--log-junit "junit-${REPORT_SUFFIX}.xml")
+          options=(--log-otr "otr-${REPORT_SUFFIX}.xml")
           if [[ -n "$PARALLEL" ]]; then
             options+=("$PARALLEL")
-          fi
-          help=$("$PHP" ./phpunit --help)
-          if [[ "$help" == *--log-otr* ]]; then
-            options+=(--log-otr "otr-${REPORT_SUFFIX}.xml")
           fi
           "$PHP" ./phpunit "${options[@]}"
 
@@ -113,9 +151,7 @@ jobs:
         if: always() # always run even if the previous step fails
         with:
           name: test-results-${{ matrix.phpunit-branch }}-${{ matrix.php-branch }}-${{ matrix.php-coverage }}
-          path: |
-            junit-*.xml
-            otr-*.xml
+          path: 'otr-*.xml'
           retention-days: 1
 
   report:
@@ -129,34 +165,16 @@ jobs:
     if: always() && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
 
     steps:
-      - name: Checkout
+      - name: Checkout summary renderer
         uses: actions/checkout@v7
         with:
-          repository: sebastianbergmann/phpunit
+          persist-credentials: false
 
       - name: Download Test Report
-        id: download
         uses: actions/download-artifact@v8
         with:
           pattern: test-results-*
           path: test-results
 
-      - name: Publish Test Report
-        uses: dorny/test-reporter@v3
-        with:
-          name: PHPUnit Test results
-          path: '**/junit-*.xml'
-          reporter: phpunit-junit
-          list-suites: failed
-          list-tests: failed
-
-      - name: Checkout summary renderer
-        if: ${{ !cancelled() && steps.download.outcome == 'success' }}
-        uses: actions/checkout@v7
-        with:
-          path: build
-          persist-credentials: false
-
       - name: Publish Open Test Report summary
-        if: ${{ !cancelled() && steps.download.outcome == 'success' }}
-        run: python3 build/.github/scripts/otr-summary.py test-results >> "$GITHUB_STEP_SUMMARY"
+        run: python3 .github/scripts/otr-summary.py test-results >> "$GITHUB_STEP_SUMMARY"
