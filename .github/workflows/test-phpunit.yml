@@ -177,4 +177,16 @@ jobs:
           path: test-results
 
       - name: Publish Open Test Report summary
-        run: python3 .github/scripts/otr-summary.py test-results >> "$GITHUB_STEP_SUMMARY"
+        id: otr
+        uses: ./.github/actions/otr-summary
+        with:
+          reports: 'test-results/**/otr-*.xml'
+          csv-path: otr-results.csv
+
+      - name: Upload per-test results
+        if: steps.otr.outputs.csv-path != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: otr-per-test-results
+          path: ${{ steps.otr.outputs.csv-path }}
+          retention-days: 1

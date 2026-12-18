@@ -89,14 +89,16 @@ jobs:
         timeout-minutes: 20
         run: |
           export PATH=`dirname $PHP`:$PATH
-          $PHP ./phpunit --log-junit junit-${{ matrix.symfony-branch }}-${{ matrix.php-branch }}.xml
+          bash build/.github/actions/otr-summary/run-with-otr.sh "${{ matrix.symfony-branch }}-${{ matrix.php-branch }}" "$PHP" ./phpunit
 
       - name: Upload test report
         uses: actions/upload-artifact@v7
         if: always() # always run even if the previous step fails
         with:
           name: test-results-${{ matrix.symfony-branch }}-${{ matrix.php-branch }}
-          path: 'junit-*.xml'
+          path: |
+            junit-*.xml
+            otr-*.xml
           retention-days: 1
 
   report:
@@ -115,11 +117,32 @@ jobs:
         with:
           repository: symfony/symfony
 
+      - name: Checkout summary action
+        uses: actions/checkout@v7
+        with:
+          path: build
+          persist-credentials: false
+
       - name: Download Test Report
         uses: actions/download-artifact@v8
         with:
           pattern: test-results-*
           path: test-results
+
+      - name: Publish Open Test Report summary
+        id: otr
+        uses: ./build/.github/actions/otr-summary
+        with:
+          reports: 'test-results/**/otr-*.xml'
+          csv-path: otr-results.csv
+
+      - name: Upload per-test results
+        if: steps.otr.outputs.csv-path != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: otr-per-test-results
+          path: ${{ steps.otr.outputs.csv-path }}
+          retention-days: 1
 
       - name: Publish Test Report
         uses: dorny/test-reporter@v3

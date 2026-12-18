@@ -1,0 +1,23 @@
+name: PHPUnit OTR summary
+description: Publish PHPUnit Open Test Reporting results in the GitHub Actions job summary
+inputs:
+  reports:
+    description: Path or recursive glob for PHPUnit OTR event logs
+    required: true
+  csv-path:
+    description: Optional output path for the full per-test CSV
+    required: false
+outputs:
+  csv-path:
+    description: Path to the generated CSV, when available
+    value: ${{ steps.render.outputs.csv-path }}
+runs:
+  using: composite
+  steps:
+    - name: Render PHPUnit OTR
+      id: render
+      shell: bash
+      env:
+        OTR_REPORTS: ${{ inputs.reports }}
+        OTR_CSV_PATH: ${{ inputs.csv-path }}
+      run: python3 "$GITHUB_ACTION_PATH/render.py" "$OTR_REPORTS" --csv-path "$OTR_CSV_PATH" >> "$GITHUB_STEP_SUMMARY"
