@@ -37,7 +37,7 @@ jobs:
       fail-fast: false
       # Temporary matrix for validating the OTR job summary.
       matrix:
-        phpunit-branch: [main, "12.5", "10.5"]
+        phpunit-branch: ["12.5", "10.5"]
         php-branch: [PHP-8.6]
         php-coverage: [none]
 
